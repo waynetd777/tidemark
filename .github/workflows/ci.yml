@@ -24,6 +24,9 @@ on:
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: macos-latest
