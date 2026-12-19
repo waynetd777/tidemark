@@ -764,8 +764,9 @@ fn run() {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
     }
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
-    let mut sys = System::new();
-    let mut nets = Networks::new_with_refreshed_list();
+    // Both are Err only on a system sysinfo doesn't support; the app builds for none of those.
+    let mut sys = System::new().expect("sysinfo supports this system");
+    let mut nets = Networks::new_with_refreshed_list().expect("sysinfo supports this system");
     let kind = ProcessRefreshKind::nothing()
         .with_cpu()
         .with_memory()
@@ -972,7 +973,7 @@ fn run() {
         let cores: Vec<f64> = sys
             .cpus()
             .iter()
-            .map(|c| (c.cpu_usage() as f64).clamp(0.0, 100.0))
+            .map(|c| (c.usage() as f64).clamp(0.0, 100.0))
             .collect();
         let s = Sample {
             t: chrono::Local::now().timestamp_millis(),
@@ -1740,13 +1741,15 @@ pub struct MacInfo {
 
 #[tauri::command]
 pub async fn mac_info() -> MacInfo {
-    let mut sys = System::new();
-    sys.refresh_memory();
+    let memory = System::new().map_or(0.0, |mut sys| {
+        sys.refresh_memory();
+        sys.total_memory() as f64
+    });
     MacInfo {
         chip: crate::system::chip(),
         cores: std::thread::available_parallelism().map_or(1, |n| n.get()),
-        memory: sys.total_memory() as f64,
-        uptime_secs: System::uptime(),
+        memory,
+        uptime_secs: System::uptime().unwrap_or(0),
     }
 }
 
