@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for the hardened runtime, which Tauri turns on whenever it signs with a real
+  identity and which notarisation requires. Only what the app needs; Full Disk Access needs none.
+-->
+<plist version="1.0">
+<dict>
+  <!--
+    Get Info… in the Disk Map asks Finder to open its Info window (get_info in src/disk.rs, through
+    osascript). The hardened runtime refuses Apple Events to other apps without this, and the
+    script runs on the app's behalf, so the app must hold it.
+  -->
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
+</dict>
+</plist>

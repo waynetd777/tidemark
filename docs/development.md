@@ -4,7 +4,7 @@ Building, checking and changing Tidemark, on macOS and on Windows.
 
 ## Build
 
-You need Rust, Node, Python 3 with Pillow (for the screenshots and icons), ruff and shellcheck (for `make lint`), and a self-signed code-signing certificate for `make install-app` (see Signing and releasing, below).
+You need Rust, Node, Python 3 with Pillow (for the screenshots and icons), ruff and shellcheck (for `make lint`), and a code-signing certificate for `make install-app` (see Signing and releasing, below).
 
 ```bash
 git clone https://github.com/waynetd777/tidemark ~/Projects/tidemark
@@ -24,7 +24,7 @@ make install-app      # signed build, copied to /Applications
 | `make install-app` | Build the signed app and replace the copy in /Applications. It quits a running Tidemark without reopening it, and stops and restarts the background helper if it is loaded |
 | `make dmg` | Build the installer, `dist-release/Tidemark.dmg`, and the updater's files beside it (`Tidemark.app.tar.gz`, its `.sig`, `latest.json`). The first run asks to let the terminal control Finder, which lays out the window. macOS 27's Finder shows a disk image's dot-named items (`.background`, `.fseventsd`) and moves the icons down to make room for them, so the script flags them invisible and its layout puts them outside the window. Before uploading a DMG, open it and check the window: only the app, the arrow and Applications, level with each other. |
 | `make release NOTES="…"` | Publish a release: bump, `make dmg`, commit, push, GitHub release, install (`tools/release.py`) |
-| `make check` | Lint, Rust tests and TypeScript type-check |
+| `make check` | Lint, Rust tests, TypeScript type-check and the Python tests (`tools/*_test.py`) |
 | `make lint` | rustfmt, clippy, ESLint, Prettier, ruff and shellcheck; fails on any warning |
 | `make fmt` | Reformat everything in place |
 | `make icons` | Redraw the icon artwork and regenerate the icon set |
@@ -36,8 +36,15 @@ make install-app      # signed build, copied to /Applications
 
 ## Signing and releasing
 
-- macOS ties privacy grants to the signature, so builds use a self-signed certificate named in `signing.local` (copy `signing.local.example`).
-- To release: `make release NOTES="What's new"` (`tools/release.py`). It refuses to start without notes or with uncommitted changes, then moves to the next patch version once the current one has been released, that is, once `v<version>` is tagged on GitHub (`tools/bump_version.py`, which keeps `tauri.conf.json`, `package.json`, `Cargo.toml` and the lock files in step; `VERSION=2.2.0` sets it), runs `make dmg` (the notes go in the update offer), commits the bump as `Tidemark <version>`, pushes, creates the GitHub release with `Tidemark.dmg`, `Tidemark.app.tar.gz` and `latest.json`, and installs the app, opening it again if it was running. `INSTALL=0` skips the install, `DRY_RUN=1` prints the steps. After a failure, run it again: the unreleased version is kept.
+- macOS ties privacy grants to the signature, so builds use a certificate named in `signing.local` (copy `signing.local.example`): a self-signed one will do for `make app` and `make install-app`, but releases need a Developer ID Application certificate (below).
+- To release: `make release NOTES="What's new"` (`tools/release.py`). It refuses to start without notes, with uncommitted changes, or unless `tools/notarize.py check` finds the Developer ID certificate and the notarytool profile, then moves to the next patch version once the current one has been released, that is, once `v<version>` is tagged on GitHub (`tools/bump_version.py`, which keeps `tauri.conf.json`, `package.json`, `Cargo.toml` and the lock files in step; `VERSION=2.2.0` sets it), builds the app, has Apple notarise it and staples the ticket (`tools/notarize.py app`, before the updater packs it), runs `make -o app dmg` (the notes go in the update offer), signs, notarises and staples the DMG (`tools/notarize.py dmg`), commits the bump as `Tidemark <version>`, pushes, creates the GitHub release with `Tidemark.dmg`, `Tidemark.app.tar.gz` and `latest.json`, and installs the app, opening it again if it was running. `INSTALL=0` skips the install, `DRY_RUN=1` prints the steps. After a failure, run it again: the unreleased version is kept.
+- Releases are signed with a Developer ID Application certificate and notarised, so Gatekeeper opens them without a warning. Setting that up, once per Mac that releases:
+  1. Xcode › Settings › Accounts › Manage Certificates › + › Developer ID Application (the team's Account Holder only). Check `security find-identity -v -p codesigning` lists it.
+  2. Make an app-specific password at account.apple.com (Sign-In and Security), then store it in the keychain as a notarytool profile: `xcrun notarytool store-credentials apple-notary --apple-id <Apple ID> --team-id <Team ID>`, which asks for the password.
+  3. In `signing.local`, set `APPLE_SIGNING_IDENTITY` to the Developer ID certificate's full name and `NOTARY_PROFILE = apple-notary`. `python3 tools/notarize.py check` says whether it's ready.
+- Notarising takes a few minutes per submission, twice a release. `make app` and `make install-app` sign with the same certificate but don't notarise: an app built on this Mac isn't quarantined, so Gatekeeper doesn't ask. `make dmg` on its own doesn't notarise either.
+- Full Disk Access is tied to the certificate, so the first build signed with the Developer ID certificate (installed or updated) needs Full Disk Access granted once more.
+- The hardened runtime, which notarisation requires, is on for every signed build. `src-tauri/Entitlements.plist` holds the one exception the app needs: sending Apple Events, for Get Info's Finder window.
 - Updates: the installed app checks the latest release's `latest.json` 20 seconds after launch and then daily (`src-tauri/src/updates.rs`, endpoint and public key in `tauri.conf.json` under `plugins.updater`), and installs only a package signed with the matching private key, `~/.tauri/waynetd777-updater.key`, which `tools/update_files.py` signs with. The key is not in the repo: keep a copy somewhere safe, because without it no installed copy will accept another update. Installing stops the background helper while the app is replaced and starts it again on the new build, as `make install-app` does. `python3 tools/update_files.py --notes "…"` adds notes to the update prompt.
 - `TIDEMARK_TIMING=1 "/Applications/Tidemark.app/Contents/MacOS/Tidemark"` prints startup timings.
 
