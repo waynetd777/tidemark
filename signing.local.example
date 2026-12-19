@@ -1,7 +1,16 @@
-# Copy to signing.local (untracked) and set the name of the self-signed certificate in your
-# login keychain that `make app` should sign the bundle with. Creating one: Keychain Access →
-# Certificate Assistant → Create a Certificate, type "Code Signing", self-signed.
+# Copy to signing.local (untracked) and set the name of the certificate in your login keychain
+# that `make app` should sign the bundle with. For your own builds a self-signed one will do:
+# Keychain Access → Certificate Assistant → Create a Certificate, type "Code Signing", self-signed.
 #
 # Without this, `make app` stops with an error. A stable signature matters because macOS ties
-# Full Disk Access to it: an unsigned or ad-hoc build loses the grant on every rebuild.
+# Full Disk Access to it: an unsigned or ad-hoc build loses the grant on every rebuild, and
+# switching to another certificate means granting it once more.
 APPLE_SIGNING_IDENTITY = Tidemark Dev
+
+# For releases (make release): a "Developer ID Application" certificate above, and the name of a
+# notarytool keychain profile here, which tools/notarize.py uses to have Apple notarise the app and
+# the DMG. Making the profile: xcrun notarytool store-credentials apple-notary --apple-id <Apple ID>
+# --team-id <Team ID>, with an app-specific password from account.apple.com. docs/development.md,
+# Signing and releasing, has the steps.
+# APPLE_SIGNING_IDENTITY = Developer ID Application: Maya Example (ABCDE12345)
+# NOTARY_PROFILE = apple-notary

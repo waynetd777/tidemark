@@ -4,7 +4,8 @@ APP      := src-tauri/target/release/bundle/macos/Tidemark.app
 
 # The signing certificate is named in signing.local, which is untracked: the name of a
 # keychain identity is local to the machine that holds it. Copy signing.local.example and
-# put your own self-signed certificate's name in it. See docs/development.md.
+# put your own certificate's name in it (a Developer ID one, with a notarytool profile, to
+# release). See docs/development.md.
 -include signing.local
 export APPLE_SIGNING_IDENTITY
 SIGN_ID  := $(APPLE_SIGNING_IDENTITY)
@@ -12,10 +13,11 @@ SIGN_ID  := $(APPLE_SIGNING_IDENTITY)
 
 .PHONY: check test lint fmt app install-app dmg release dev icons screenshots sign-check
 
-## cargo test + TypeScript type-check + lint.
+## cargo test + TypeScript type-check + the Python tests (tools/*_test.py) + lint.
 check: lint
 	cd src-tauri && cargo test --lib
 	npx tsc --noEmit -p tsconfig.json
+	python3 -m unittest discover -s tools -p "*_test.py"
 
 ## Every language in the repo, failing on any warning: rustfmt and clippy for the Rust; ESLint
 ## and Prettier for the TypeScript, CSS, JSON and HTML; ruff for the Python in tools/; shellcheck
@@ -42,11 +44,13 @@ test: check
 RELEASE_RUSTFLAGS := --remap-path-prefix=$(HOME)=/build
 
 ## Build the signed .app. The identity comes from signing.local; see docs/development.md for why a
-## stable signature matters (Full Disk Access is tied to it).
+## stable signature matters (Full Disk Access is tied to it). It isn't notarised: make release
+## does that (tools/notarize.py), and an app built on this Mac isn't quarantined, so Gatekeeper
+## doesn't ask.
 app:
 	@test -n "$(SIGN_ID)" || { echo "APPLE_SIGNING_IDENTITY is not set: copy signing.local.example to signing.local"; exit 1; }
 	RUSTFLAGS="$(RELEASE_RUSTFLAGS)" npm run tauri build
-	@codesign -dv --verbose=2 "$(APP)" 2>&1 | grep -E "^Authority=$(SIGN_ID)" >/dev/null \
+	@codesign -dv --verbose=2 "$(APP)" 2>&1 | grep -Fx "Authority=$(SIGN_ID)" >/dev/null \
 	  && echo "signed with $(SIGN_ID)" \
 	  || { echo "WARNING: app is not signed with $(SIGN_ID); privacy grants will not persist"; exit 1; }
 
@@ -82,15 +86,16 @@ install-app: app
 ## like other Mac installers (tools/dmg/). Finder lays out the window, so the first run asks to
 ## let the terminal control Finder. Beside it go the in-app updater's files (Tidemark.app.tar.gz,
 ## its .sig and latest.json; tools/update_files.py), signed with ~/.tauri/waynetd777-updater.key.
-## NOTES="…" is what's new, shown in the update offer.
+## NOTES="…" is what's new, shown in the update offer. Neither is notarised here: make release
+## notarises the app before this packs it (make -o app dmg), then the DMG.
 dmg: app
 	@python3 tools/dmg/make_dmg.py
 	@python3 tools/update_files.py --notes "$$NOTES"
 
 ## Publish a release: make release NOTES="What's new" bumps the version (tools/bump_version.py,
-## once the current one has a release), runs make dmg, commits the bump, pushes, creates the
-## GitHub release and installs the app (not with INSTALL=0). DRY_RUN=1 prints the steps
-## (tools/release.py).
+## once the current one has a release), builds the app and the DMG and has Apple notarise both
+## (tools/notarize.py), commits the bump, pushes, creates the GitHub release and installs the app
+## (not with INSTALL=0). DRY_RUN=1 prints the steps (tools/release.py).
 release:
 	@python3 tools/release.py
 

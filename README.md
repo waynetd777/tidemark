@@ -21,7 +21,7 @@ See it at [tidemark.davies.co.za](https://tidemark.davies.co.za).
 Apple Silicon, macOS 13 or later.
 
 1. Download [Tidemark.dmg](https://github.com/waynetd777/tidemark/releases/latest/download/Tidemark.dmg) from the [latest release](https://github.com/waynetd777/tidemark/releases/latest) and drag **Tidemark** onto **Applications**.
-2. Open it. macOS warns because it is self-signed rather than notarised: click **Done**, then System Settings › Privacy & Security › **Open Anyway**, and **Open Anyway** again when macOS asks. Or run `xattr -dr com.apple.quarantine "/Applications/Tidemark.app"`.
+2. Open it from Applications. It's signed and notarised by Apple, so it opens like any other Mac app.
 3. Give it **Full Disk Access** (System Settings › Privacy & Security) so it can see inside Mail, Safari, Photos and the other protected folders.
 
 ### Windows

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the app's Info.plist by Tauri. A hardened, notarised app may only send Apple Events
+     (Disk Map's Get Info asks Finder through osascript) with the apple-events entitlement and this
+     reason, which macOS shows when it asks to allow it. -->
+<plist version="1.0">
+<dict>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Tidemark asks Finder to open a folder's Get Info window.</string>
+</dict>
+</plist>
