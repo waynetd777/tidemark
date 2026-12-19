@@ -280,7 +280,7 @@ fn compression_store() -> Option<f64> {
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
     static PID: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
     let pid = (*PID.get_or_init(|| {
-        let mut sys = sysinfo::System::new();
+        let mut sys = sysinfo::System::new().ok()?;
         sys.refresh_processes_specifics(
             sysinfo::ProcessesToUpdate::All,
             true,
