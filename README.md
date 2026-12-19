@@ -18,7 +18,7 @@ See it at [tidemark.davies.co.za](https://tidemark.davies.co.za).
 
 ### Mac
 
-Apple Silicon, macOS 13 or later.
+For a Mac with Apple silicon (M1 or later) and macOS 13 or later.
 
 1. Download [Tidemark.dmg](https://github.com/waynetd777/tidemark/releases/latest/download/Tidemark.dmg) from the [latest release](https://github.com/waynetd777/tidemark/releases/latest) and drag **Tidemark** onto **Applications**.
 2. Open it from Applications. It's signed and notarised by Apple, so it opens like any other Mac app.
