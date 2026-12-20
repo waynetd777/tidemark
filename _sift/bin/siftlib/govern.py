@@ -48,7 +48,10 @@ DEFAULTS = {
 }
 
 _GREP_RE = re.compile(r"^(grep|egrep|fgrep|rg|ag|ack)\b")
-_PRINT_RE = re.compile(r"^(cat|head|tail|sed|nl|bat)\b")
+# `awk` and `cut` at the head of a pipe print lines of a file: in the 30-day
+# fleet replay they were the commonest file read left uncondensed, as
+# `awk '/^## A/,/^## B/' doc.md` and `cut -c1-260 f`.
+_PRINT_RE = re.compile(r"^(cat|head|tail|sed|nl|bat|awk|cut)\b")
 # git's global options that take their value as the next word. Everything
 # else before the subcommand is a flag on its own, `--flag=value` included.
 _GIT_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -117,6 +120,46 @@ _KEYWORD_ONLY = {"done", "fi", "esac", "}", ")", "do", "then", "else", "for",
 _ASSIGN_VALUE = r"""(?:"[^"]*"|'[^']*'|[^\s"'])*"""
 _ASSIGNMENT_RE = re.compile(
     r"^\w+=" + _ASSIGN_VALUE + r"(?:\s+\w+=" + _ASSIGN_VALUE + r")*\s*$")
+
+
+# `name(){ body` or `name () {`, the opening of a shell function definition.
+_FUNC_DEF_RE = re.compile(r"^(\w+)\s*\(\s*\)\s*\{\s*")
+
+
+def _is_substitution_assignment(seg: str) -> bool:
+    """Whether `seg` is `NAME=$(...)` or NAME=`...` and nothing else.
+
+    It prints nothing: the substitution's output is the value. Read as a
+    command, `n=$(grep -n x f | cut -d: -f1)` was a program called `-n`, and
+    the `sed -n "$n,..."` it fed was unknown with it. One pass, no regex
+    repeat, since this runs on every hooked command.
+    """
+    match = re.match(r"\w+=(\$\(|`)", seg)
+    if not match:
+        return False
+    close = ")" if match.group(1) == "$(" else "`"
+    depth, quote, i = 1, "", match.end()
+    while i < len(seg):
+        ch = seg[i]
+        if quote:
+            if ch == "\\" and quote == '"':
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+        elif ch == "\\":
+            i += 2
+            continue
+        elif ch in "'\"":
+            quote = ch
+        elif close == ")" and ch == "(":
+            depth += 1
+        elif ch == close:
+            depth -= 1
+            if depth == 0:
+                return not seg[i + 1:].strip()
+        i += 1
+    return False
 
 
 def _strip_heredocs(command: str) -> str:
@@ -198,13 +241,21 @@ def _segments(command: str) -> "list[list[str]]":
     as `S=/some/dir` -- are dropped.
     """
     out = []
+    functions = set()
     for seg in _split_unquoted(_strip_heredocs(command or ""),
                                ("&&", "||", ";", "\n")):
         seg = _KEYWORD_PREFIX_RE.sub("", seg.strip())
+        # A function's body is classified where it is defined, and a call to
+        # it prints what the body prints, so the calls are dropped:
+        # `p(){ awk ... "$1"; }; p a.css 1 40; p a.css 90 120` is an awk.
+        definition = _FUNC_DEF_RE.match(seg)
+        if definition:
+            functions.add(definition.group(1))
+            seg = seg[definition.end():]
         words = seg.split()
-        if not words or words[0] in _KEYWORD_ONLY:
+        if not words or words[0] in _KEYWORD_ONLY or words[0] in functions:
             continue
-        if _ASSIGNMENT_RE.match(seg):
+        if _ASSIGNMENT_RE.match(seg) or _is_substitution_assignment(seg):
             continue
         stages = [st for st in _split_unquoted(seg, ("|",)) if st.strip()]
         if stages:
@@ -266,8 +317,15 @@ def command_label(command: str) -> str:
     segments = _segments(command)
     # A banner is no name for a chain: `echo ---; sed -n ...` is a sed.
     loud = [seg for seg in segments if _first_word(seg[0]) not in _QUIET]
-    for stages in loud or segments:
-        words = _ENV_PREFIX_RE.sub("", stages[0].strip(), count=1).split()
+    # A chain sift leaves whole is named for the part that made it so:
+    # `cat a.md; python3 check.py` was labelled `cat`, and the fleet ledger
+    # then blamed seventy floods on cat that cat never caused.
+    culprits = [seg for seg in loud if _segment_family(seg) not in REPLACE_FAMILIES
+                and not (len(loud) > 1 and _first_word(seg[0]) in _INSPECT)]
+    for stages in culprits or loud or segments:
+        # `cat a | node x.js` prints what node prints, so it is node's.
+        programs = [st for st in stages[1:] if _first_word(st) not in _FILTERS]
+        words = _ENV_PREFIX_RE.sub("", (programs or stages)[0].strip(), count=1).split()
         if not words or words[0] == "cd":
             continue
         head = re.split(r"[\\/]", words[0])[-1]
@@ -285,6 +343,17 @@ def command_label(command: str) -> str:
                 return "%s %s" % (head, re.split(r"[\\/]", rest[0])[-1][:40])
         return head[:40]
     return "?"
+
+
+def _segment_family(parts: "list[str]") -> str:
+    """The family of one pipeline, by its head, unless it pipes into a program.
+
+    A pipe into a program, not a filter, is that program's output:
+    `cat f | python3 check.py` prints what the script prints.
+    """
+    if any(_first_word(p) not in _FILTERS for p in parts[1:]):
+        return "unknown"
+    return _classify_one(parts[0])
 
 
 def _head(segment: str) -> str:
@@ -326,11 +395,7 @@ def classify(command: str) -> str:
         return "build"
     families = []
     for parts in segments:
-        family = _classify_one(parts[0])
-        # A pipe into a program, not a filter, is that program's output:
-        # `cat f | python3 check.py` prints what the script prints.
-        if any(_first_word(p) not in _FILTERS for p in parts[1:]):
-            family = "unknown"
+        family = _segment_family(parts)
         if family == "unknown" and _first_word(parts[0]) in _QUIET:
             continue
         if family == "unknown" and len(segments) > 1 and _first_word(parts[0]) in _INSPECT:

@@ -55,10 +55,48 @@ def entries(ctx: Ctx) -> List[dict]:
 
 
 def add_bug(ctx: Ctx, error: str, root_cause: str, fix: str,
-            files: Sequence[str] = (), tags: Sequence[str] = (),) -> dict:
+            files: Sequence[str] = (), tags: Sequence[str] = (),
+            follows: str = "") -> dict:
     detail = error.strip() or "bug"
-    return append(ctx, "bug", detail, files=files, tags=tags,
-                  extra={"error": error, "root_cause": root_cause, "fix": fix})
+    extra = {"error": error, "root_cause": root_cause, "fix": fix}
+    if follows:
+        extra["follows"] = follows
+    return append(ctx, "bug", detail, files=files, tags=tags, extra=extra)
+
+
+# How alike a new bug must be to a known one, as the Jaccard overlap of the
+# words in their error and root cause, before `bug add` asks which it is.
+# Measured on the fleet's journals: at 0.25 about 7% of new bugs are stopped,
+# and nearly all of those were the same bug again, reworded, or a follow-up
+# logged without saying so -- `cargo test --lib` exiting 0xc0000139 on Windows
+# was logged twice, eleven days apart, at 0.29.
+SIMILAR_BUG = 0.25
+
+
+def similar_bugs(ctx: Ctx, error: str, root_cause: str, top: int = 3) -> List[dict]:
+    """Known bugs alike enough to `error` and `root_cause` to be the same one.
+
+    Symmetric, unlike `find_bugs`: a pasted error is a query, but a new record
+    is a document, and a short generic one ("Wrong return value") would match
+    every long entry that happens to contain its three words.
+    """
+    from .search import tokenize
+    new = set(tokenize(error + " " + root_cause))
+    if len(new) < 4:
+        return []
+    scored: List["tuple"] = []
+    for entry in entries(ctx):
+        if entry.get("kind") != "bug":
+            continue
+        old = set(tokenize(str(entry.get("error", "")) + " "
+                           + str(entry.get("root_cause", ""))))
+        if not old:
+            continue
+        score = len(new & old) / float(len(new | old))
+        if score >= SIMILAR_BUG:
+            scored.append((score, entry))
+    scored.sort(key=lambda x: (-x[0], str(x[1].get("ts", ""))))
+    return [dict(entry, score=round(score, 2)) for score, entry in scored[:top]]
 
 
 def _quarantined(ctx: Ctx) -> List[dict]:

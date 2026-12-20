@@ -189,6 +189,10 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--fix", default="")
     b.add_argument("--files", nargs="+", default=[])
     b.add_argument("--tags", nargs="+", default=[])
+    b.add_argument("--follows", default="", metavar="ID",
+                   help="this is a known bug again, or a follow-up to it")
+    b.add_argument("--new", action="store_true",
+                   help="record it although a known bug looks alike")
     b = bsub.add_parser("find", help="find a known bug by error text",
                         description="find a known bug by error text",
                         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -874,9 +878,29 @@ class App:
 
     def cmd_bug(self) -> int:
         if self.args.bug_cmd == "add":
+            follows = self.args.follows.strip()
+            if follows and not any(e.get("id") == follows
+                                   for e in journal_mod.entries(self.ctx)):
+                self.out.fail("USAGE", "--follows {}: no journal entry has that id".format(follows))
+                return EXIT_USAGE
+            # Asked before writing, not after: a duplicate once appended stays,
+            # the journal being append-only, and splits what `bug find` returns
+            # for that error in two.
+            alike = [] if (follows or self.args.new) else journal_mod.similar_bugs(
+                self.ctx, self.args.error, self.args.root_cause)
+            if alike:
+                lines = ["a known bug looks like this one; nothing was recorded:"]
+                for row in alike:
+                    lines.append("  {}  {}".format(row["id"], str(row.get("error", ""))[:80]))
+                    if row.get("root_cause"):
+                        lines.append("      cause: " + str(row["root_cause"])[:100])
+                lines.append("the same bug again, or a follow-up: re-run with --follows <id>; "
+                             "a different bug: re-run with --new")
+                self.out.fail("BLOCKED", "\n".join(lines))
+                return EXIT_BLOCKED
             entry = journal_mod.add_bug(self.ctx, self.args.error, self.args.root_cause,
                                         self.args.fix, files=self.args.files,
-                                        tags=self.args.tags)
+                                        tags=self.args.tags, follows=follows)
             # Which session found the fix, so a later `bug find` hit can say
             # what finding it cost: the harness's own session id when it sets
             # one, else the newest session sift's hooks wrote, which with two
