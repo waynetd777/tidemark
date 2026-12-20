@@ -111,9 +111,11 @@ HR_PATTERNS = [
     re.compile(r"(?i)\b(salary|remuneration|compensation|(?<!per-)(?<!per )day ?rate|rate ?card|"
                r"cost to company|\bCTC\b|headcount cost|bonus|equity grant)\b"
                r"[^\n]{0,40}?(?:[R$£€]\s?\d|\d{3})"),
-    # The amount's tail is bounded: unbounded, it and the 40-character window
-    # overlapped and a long run of digits took a minute to search.
-    re.compile(r"(?i)(?:[R$£€]\s?\d|\d{3})[\d ,.]{0,30}[^\n]{0,40}?\b(salary|remuneration|"
+    # One window, not an amount's tail and a window after it: unbounded, the
+    # two overlapped and a long run of digits took a minute; bounded, they
+    # still cost ~1,200 steps a character and failed CI's ReDoS test. The
+    # amount cannot start inside a run of digits, which "5,000" still allows.
+    re.compile(r"(?i)(?:[R$£€]\s?\d|(?<!\d)\d{3})[^\n]{0,70}?\b(salary|remuneration|"
                r"compensation|(?<!per-)(?<!per )day ?rate|rate ?card|cost to company|\bCTC\b|"
                r"per annum|p\.?a\.?)\b"),
 ]
