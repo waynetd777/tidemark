@@ -51,7 +51,9 @@ _GREP_RE = re.compile(r"^(grep|egrep|fgrep|rg|ag|ack)\b")
 # `awk` and `cut` at the head of a pipe print lines of a file: in the 30-day
 # fleet replay they were the commonest file read left uncondensed, as
 # `awk '/^## A/,/^## B/' doc.md` and `cut -c1-260 f`.
-_PRINT_RE = re.compile(r"^(cat|head|tail|sed|nl|bat|awk|cut)\b")
+# `pdftotext f -` and `textutil -convert txt -stdout f` print a document the
+# way `cat` prints a file: about 170k tokens a month entered whole before.
+_PRINT_RE = re.compile(r"^(cat|head|tail|sed|nl|bat|awk|cut|pdftotext|textutil)\b")
 # git's global options that take their value as the next word. Everything
 # else before the subcommand is a flag on its own, `--flag=value` included.
 _GIT_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -110,6 +112,12 @@ _HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
 # Shell keywords that open a body: what follows them on the segment is the
 # command. `for x in ...`, `done`, `fi` and the like print nothing themselves.
 _KEYWORD_PREFIX_RE = re.compile(r"^(?:(?:do|then|else|if|elif|while|until|\{|\()\s+)+")
+# `case "$f" in *.pdf) pdftotext "$f" - ;; *.docx) textutil ... ;; esac`: the
+# header and each arm's pattern come off, and the arm is its command. One
+# word for the subject and no overlapping repeats, since this runs on every
+# hooked command.
+_CASE_HEAD_RE = re.compile(r"^case\s+\S+\s+in\s+")
+_CASE_ARM_RE = re.compile(r"^\(?[^\s()]+\)\s+")
 _KEYWORD_ONLY = {"done", "fi", "esac", "}", ")", "do", "then", "else", "for",
                  "select", "case"}
 # A value is a run of pieces each told apart by its first character, and
@@ -245,6 +253,7 @@ def _segments(command: str) -> "list[list[str]]":
     for seg in _split_unquoted(_strip_heredocs(command or ""),
                                ("&&", "||", ";", "\n")):
         seg = _KEYWORD_PREFIX_RE.sub("", seg.strip())
+        seg = _CASE_ARM_RE.sub("", _CASE_HEAD_RE.sub("", seg))
         # A function's body is classified where it is defined, and a call to
         # it prints what the body prints, so the calls are dropped:
         # `p(){ awk ... "$1"; }; p a.css 1 40; p a.css 90 120` is an awk.

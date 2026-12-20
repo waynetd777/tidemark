@@ -93,6 +93,19 @@ DISCOVERY_SKIP_PREFIXES = ("Dropbox", "OneDrive", "Google Drive", "iCloud Drive"
 DISCOVERY_MAX_DEPTH = 6
 
 
+# A clone opts out of `update --all` with `git config sift.update false`. A
+# git setting, not a committed one: the repos that need it are archived on
+# GitHub, so a commit saying so could not be pushed either, and asking GitHub
+# whether a repo is archived would be the first network call sift makes.
+OPT_OUT_KEY = "sift.update"
+
+
+def opted_out(repo: Path) -> bool:
+    """Whether `repo` asked `update --all` to leave it alone."""
+    from . import gitutil
+    return gitutil.config_get(repo, OPT_OUT_KEY).lower() in ("false", "no", "off", "0")
+
+
 def discover(root: Path, max_depth: int = DISCOVERY_MAX_DEPTH) -> List[Path]:
     """Every git repo under `root` with a sift runtime in it.
 

@@ -1057,8 +1057,10 @@ class App:
         repos: List[Dict[str, Any]] = []
         for rel, ctx in self._fleet_repos(root):
             data = upgrade_mod.status(ctx, clone=clone)
-            repos.append({"repo": rel, "version": data["installed"],
-                          "state": data["state"]})
+            state = data["state"]
+            if state != "self" and upgrade_mod.opted_out(ctx.root):
+                state += ", update off"
+            repos.append({"repo": rel, "version": data["installed"], "state": state})
         if not self.out.json_mode:
             head = "{} with sift under {}".format(
                 util.count(len(repos), "repo"), root)
