@@ -86,8 +86,13 @@ def main(h: "_common.HookCtx") -> Optional[Dict[str, Any]]:
             exists = (h.ctx.root / rel).exists()
         except OSError:
             exists = False
-        ledger.record(h.ctx, h.session_id, "index_miss", tokens,
-                      path=rel, reason="stale" if exists else "absent")
+        # A gitignored file (build output, a screenshot, a cloned repo) is
+        # one the scan is right not to index, so reading it says nothing about
+        # the index: 11 of a month's 76 fleet misses were exactly that. Only
+        # asked on a miss, so the git call stays off the common path.
+        if not (exists and gitutil.check_ignore(h.ctx.root, [rel])):
+            ledger.record(h.ctx, h.session_id, "index_miss", tokens,
+                          path=rel, reason="stale" if exists else "absent")
 
     mode = str(h.cfg.get("hooks", "duplicate_read_mode", default="warn"))
     syms = rec.get("symbols") or []

@@ -148,12 +148,34 @@ def heal_orphan_block(text: str) -> str:
     return text
 
 
-def apply_marker_block(dest: Path, text: str) -> str:
+def _hand_written(block: str, text: str, retired: Sequence[str]) -> List[str]:
+    """Lines inside the old block that no version of the stanza ever had.
+
+    The marker says edits inside it are overwritten, and agents add rules there
+    anyway: an update to 0.32.0 was about to delete an alerting rule a session
+    had put inside ha-config's block. A line is sift's if the new stanza has it
+    or an older one did (`stanza/retired.txt`, which a test holds to the
+    template's git history); anything else was written by someone, and moves.
+    """
+    ours = {l.strip() for l in text.splitlines()} | {l.strip() for l in retired}
+    out = []
+    for line in block.splitlines():
+        bare = line.strip()
+        if not bare or bare.startswith("<!-- sift:") or bare in ours:
+            continue
+        out.append(line)
+    return out
+
+
+def apply_marker_block(dest: Path, text: str,
+                       retired: Optional[Sequence[str]] = None) -> str:
     """Replace our marker block, leaving everything outside it untouched.
 
-    An edit inside the markers goes, without a warning and without a way to
-    keep it: the marker says so, in every block that is written. Local notes
-    belong below the end marker, where nothing touches them.
+    Local notes belong below the end marker, where nothing touches them. A
+    line someone wrote inside it is moved there rather than deleted, with a
+    warning, so the next update finds it outside and leaves it alone -- but
+    only for a template that ships its `retired` lines. Without that list a
+    line an older template shipped looks hand-written, and would be kept.
     """
     if not dest.exists():
         util.atomic_write(dest, text if text.endswith("\n") else text + "\n")
@@ -172,6 +194,11 @@ def apply_marker_block(dest: Path, text: str) -> str:
         # The block is current, but there was a second one above it to remove.
         util.atomic_write(dest, current if current.endswith("\n") else current + "\n")
         return "merged"
+    kept = _hand_written(block, text, retired) if retired is not None else []
+    if kept:
+        after = "\n\n" + "\n".join(kept) + ("\n" + after.lstrip("\n") if after.strip() else "\n")
+        sys.stderr.write("note: {}: {} line(s) written inside the sift block moved below "
+                         "it, where updates leave them alone\n".format(dest.name, len(kept)))
     joined = before + text.strip("\n") + after
     util.atomic_write(dest, joined if joined.endswith("\n") else joined + "\n")
     return "merged"

@@ -1,0 +1,13 @@
+# Project wiki
+After a decision worth remembering: `sift decide "<title>"`.
+After a decision worth remembering: `wiki decide "<title>"`.
+After changing covered code: update the page, `wiki stamp <id>`, stage `{{dir}}/` in the same commit.
+Before editing: `python3 {{dir}}/bin/wiki.py context --files <paths>`.
+Before fixing a bug: `python3 {{dir}}/bin/wiki.py bug find "<error>"`. After: `wiki bug add …`.
+Before reading unfamiliar code: `python3 {{dir}}/bin/wiki.py map <path>` — it gives you sizes and symbol ranges to read instead of whole files.
+Before reading unfamiliar code: `python3 {{dir}}/bin/wiki.py map <path>`.
+Start with `{{dir}}/overview.md`.
+There are no subsystem pages and none are to be written; see `{{dir}}/decisions.md` (D-20260915-01) for why.
+There are no subsystem pages here and none are to be written; `{{dir}}/decisions.md` (D-20260915-01) says why.
+This repo has an LLM wiki in `{{dir}}/`. Read `{{dir}}/conventions.md` once per session and follow it — the privacy rule in it is the part that matters.
+This repo has an LLM wiki in `{{dir}}/`. Read `{{dir}}/conventions.md` once per session and follow it.

@@ -61,7 +61,12 @@ def scaffold(ctx: Ctx, cfg: Config, githooks: bool = True,
             continue
         dest = ctx.root / dest_tpl.format(dir=ctx.dir_name)
         text = templates.render(util.read_text(src), subs)
-        outcome = _apply(mode, dest, text, ctx.dir_name, force)
+        retired = None
+        if mode == "marker-block":
+            listed = src.parent / "retired.txt"
+            if listed.is_file():
+                retired = templates.render(util.read_text(listed), subs).splitlines()
+        outcome = _apply(mode, dest, text, ctx.dir_name, force, retired)
         bucket = {"created": "created", "merged": "merged",
                   "skipped": "skipped"}[outcome]
         result[bucket].append(ctx.rel(dest))
@@ -72,13 +77,14 @@ def scaffold(ctx: Ctx, cfg: Config, githooks: bool = True,
     return result
 
 
-def _apply(mode: str, dest: Path, text: str, dir_name: str, force: bool) -> str:
+def _apply(mode: str, dest: Path, text: str, dir_name: str, force: bool,
+           retired: "Optional[list[str]]" = None) -> str:
     if mode == "copy-replace":
         return templates.apply_copy_replace(dest, text, force)
     if mode == "copy-if-absent":
         return templates.apply_copy_if_absent(dest, text, force)
     if mode == "marker-block":
-        return templates.apply_marker_block(dest, text)
+        return templates.apply_marker_block(dest, text, retired)
     if mode == "append-stanza-once":
         return templates.apply_append_stanza_once(dest, text, force)
     if mode == "merge-json-hooks":
@@ -167,13 +173,29 @@ def install_githooks(ctx: Ctx, troot: Path, subs: Dict[str, str]) -> Dict[str, A
             "does not run. Move them into .githooks/ (sift will call each one "
             "first) and run: git config core.hooksPath .githooks\n".format(
                 ", ".join(active)))
-    elif existing and existing != ".githooks":
+    elif existing and not _same_dir(ctx.root, existing, hooks_dir):
         out["hooks_path_other"] = existing
         sys.stderr.write(
             "warning: core.hooksPath is {}, so the hooks sift wrote to .githooks/ "
             "do not run. Call .githooks/pre-commit from your own hook to keep "
             "sift's privacy check.\n".format(existing))
     return out
+
+
+def _same_dir(root: Path, configured: str, hooks_dir: Path) -> bool:
+    """Whether core.hooksPath names `hooks_dir`, however it is spelled.
+
+    Compared as text, an absolute path to the repo's own .githooks/ (four of
+    the fleet's repos) was warned about on every update as hooks that do not
+    run, when they did.
+    """
+    path = Path(configured).expanduser()
+    if not path.is_absolute():
+        path = root / path
+    try:
+        return path.resolve() == hooks_dir.resolve()
+    except OSError:
+        return False
 
 
 def _active_git_hooks(root: Path) -> List[str]:
