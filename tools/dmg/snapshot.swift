@@ -22,7 +22,7 @@ final class Loader: NSObject, WKNavigationDelegate {
                 NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
                 image.draw(in: NSRect(x: 0, y: 0, width: w, height: h))
                 NSGraphicsContext.restoreGraphicsState()
-                try! rep.representation(using: .png, properties: [:])!.write(to: output)
+                try! rep.representation(using: .png, properties: [:])!.write(to: output)  // swiftlint:disable:this force_try
                 exit(0)
             }
         }

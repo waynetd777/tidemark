@@ -4,7 +4,7 @@ Building, checking and changing Tidemark, on macOS and on Windows.
 
 ## Build
 
-You need Rust, Node, Python 3 with Pillow (for the screenshots and icons), ruff and shellcheck (for `make lint`), and a code-signing certificate for `make install-app` (see Signing and releasing, below).
+You need Rust, Node, Python 3 with Pillow (for the screenshots and icons), ruff, shellcheck and SwiftLint (for `make lint`), and a code-signing certificate for `make install-app` (see Signing and releasing, below).
 
 ```bash
 git clone https://github.com/waynetd777/tidemark ~/Projects/tidemark
@@ -25,7 +25,7 @@ make install-app      # signed build, copied to /Applications
 | `make dmg` | Build the installer, `dist-release/Tidemark.dmg`, and the updater's files beside it (`Tidemark.app.tar.gz`, its `.sig`, `latest.json`). The first run asks to let the terminal control Finder, which lays out the window. macOS 27's Finder shows a disk image's dot-named items (`.background`, `.fseventsd`) and moves the icons down to make room for them, so the script flags them invisible and its layout puts them outside the window. Before uploading a DMG, open it and check the window: only the app, the arrow and Applications, level with each other. |
 | `make release NOTES="…"` | Publish a release: bump, `make dmg`, commit, push, GitHub release, install (`tools/release.py`) |
 | `make check` | Lint, Rust tests, TypeScript type-check and the Python tests (`tools/*_test.py`) |
-| `make lint` | rustfmt, clippy, ESLint, Prettier, ruff and shellcheck; fails on any warning |
+| `make lint` | rustfmt, clippy, ESLint, Prettier, ruff, shellcheck and SwiftLint; fails on any warning |
 | `make fmt` | Reformat everything in place |
 | `make icons` | Redraw the icon artwork and regenerate the icon set |
 | `make screenshots` | Retake the screenshots in `docs/images/` and the site's `site/img/*.webp` from demo data. It runs the debug build, so run `make dev` first to bring it up to date; needs Pillow |

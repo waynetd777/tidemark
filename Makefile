@@ -21,12 +21,13 @@ check: lint
 
 ## Every language in the repo, failing on any warning: rustfmt and clippy for the Rust; ESLint
 ## and Prettier for the TypeScript, CSS, JSON and HTML; ruff for the Python in tools/; shellcheck
-## for the shell scripts and git hooks.
+## for the shell scripts and git hooks; SwiftLint for the Swift in tools/.
 lint:
 	cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings
 	npm run lint
 	ruff check tools && ruff format --check tools
 	shellcheck $(wildcard tools/*.sh) .githooks/*
+	swiftlint lint --strict --quiet
 
 ## Reformat everything in place (rustfmt, Prettier, ruff).
 fmt:

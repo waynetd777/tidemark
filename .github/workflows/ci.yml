@@ -40,7 +40,7 @@ jobs:
         with: { workspaces: src-tauri }
       - run: npm ci
       - run: pipx install ruff
-      - run: brew install shellcheck
+      - run: brew install shellcheck swiftlint
       # tauri::generate_context! wants the frontend's output folder to exist.
       - run: mkdir -p dist
       - run: make check
