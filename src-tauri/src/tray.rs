@@ -27,7 +27,6 @@ const ICON_ALERT: &[u8] = include_bytes!("../icons/tray-alert@2x.png");
 const ICON: &[u8] = include_bytes!("../icons/tray-win.png");
 #[cfg(not(target_os = "macos"))]
 const ICON_ALERT: &[u8] = include_bytes!("../icons/tray-win-alert.png");
-const TEMPLATE: bool = cfg!(target_os = "macos");
 
 #[cfg(target_os = "macos")]
 pub fn set_in_dock(app: &AppHandle, shown: bool) {
@@ -168,8 +167,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     }
     let icon = tauri::image::Image::from_bytes(ICON).expect("tray icon is a valid png");
     TrayIconBuilder::with_id("main")
-        .icon(icon)
-        .icon_as_template(TEMPLATE)
+        .icon_templated(icon)
         .tooltip("Tidemark")
         .on_tray_icon_event(|tray, ev| {
             if let TrayIconEvent::Click {
@@ -230,8 +228,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
                     if let Ok(img) =
                         tauri::image::Image::from_bytes(if alert { ICON_ALERT } else { ICON })
                     {
-                        let _ = t.set_icon(Some(img));
-                        let _ = t.set_icon_as_template(TEMPLATE);
+                        let _ = t.set_icon_templated(Some(img));
                     }
                 }
             }
