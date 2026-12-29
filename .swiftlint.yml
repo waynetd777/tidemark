@@ -1,0 +1,6 @@
+# SwiftLint for the Swift in this repo (`make lint`). Short names (i, x, ok) are this code's style.
+included:
+  - tools
+disabled_rules:
+  - identifier_name
+line_length: 160
