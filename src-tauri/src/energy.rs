@@ -74,7 +74,7 @@ pub fn parse(xml: &[u8]) -> Option<Battery> {
             num(d, "Voltage")?,
             num(d, "InstantAmperage").or(num(d, "Amperage"))?,
         );
-        (a < 0.0 && !on_ac).then(|| v * -a / 1e6)
+        (a < 0.0 && !on_ac).then_some(v * -a / 1e6)
     };
     let minutes = if charging {
         num(d, "AvgTimeToFull")
