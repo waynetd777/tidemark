@@ -1,25 +1,33 @@
-# Dependabot version updates: once a month, one pull request per ecosystem bringing its
-# dependencies up to date. Security fixes come separately, as soon as there's an alert.
+# Dependabot version updates, once a month. Security fixes come separately, as soon as there's an alert.
 version: 2
+# The npm and Rust updates come as one pull request: Tauri's two sides have to move together
+# (tools/tauri-versions.mjs).
+multi-ecosystem-groups:
+  app:
+    schedule:
+      interval: monthly
 updates:
   - package-ecosystem: npm
     directory: /
-    schedule:
-      interval: monthly
-    groups:
-      npm:
-        patterns: ["*"]
-    # TypeScript waits for typescript-eslint to accept the next major version.
+    patterns: ["*"]
+    multi-ecosystem-group: app
+    # A new major version is moved to by hand (TypeScript's waits for typescript-eslint to accept it).
     ignore:
-      - dependency-name: typescript
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
     directory: /src-tauri
+    patterns: ["*"]
+    multi-ecosystem-group: app
+    # A new major version is moved to by hand.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # The version in rust-toolchain.toml.
+  - package-ecosystem: rust-toolchain
+    directory: /
     schedule:
       interval: monthly
-    groups:
-      cargo:
-        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

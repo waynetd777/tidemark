@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Wayne Davies
+# SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE at the repository root)
+
+# The Rust version for the whole repo, the same on every Mac and in GitHub's workflows, so a new release of
+# Rust can't fail the lint or change a build unasked. Dependabot offers new versions; bump it on purpose, in
+# all the Tauri repos together (why: `sift decisions`).
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

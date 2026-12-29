@@ -34,8 +34,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
-      - uses: dtolnay/rust-toolchain@stable
-        with: { components: "rustfmt, clippy" }
+      # rust-toolchain.toml's version.
+      - name: Install Rust
+        shell: bash
+        run: |
+          v=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml | tr -d '\r')
+          rustup toolchain install "$v" --profile minimal --component clippy,rustfmt
+          echo "RUSTUP_TOOLCHAIN=$v" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: src-tauri }
       - run: npm ci

@@ -31,7 +31,13 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      # rust-toolchain.toml's version.
+      - name: Install Rust
+        shell: bash
+        run: |
+          v=$(sed -n 's/^channel *= *"\([^"]*\)".*/\1/p' rust-toolchain.toml | tr -d '\r')
+          rustup toolchain install "$v" --profile minimal --component clippy,rustfmt
+          echo "RUSTUP_TOOLCHAIN=$v" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri

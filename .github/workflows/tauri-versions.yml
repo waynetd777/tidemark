@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Wayne Davies
+# SPDX-License-Identifier: GPL-3.0-or-later (see LICENSE at the repository root)
+
+# Tauri's npm packages and Rust crates on the same minor version, or no release will build. On every pull
+# request, so an update that moves only one side shows before it's merged.
+name: Tauri versions
+on:
+  push:
+    branches: [main]
+    paths:
+      [
+        "**/package-lock.json",
+        "**/Cargo.lock",
+        "tools/tauri-versions.mjs",
+        ".github/workflows/tauri-versions.yml",
+      ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: node tools/tauri-versions.mjs
