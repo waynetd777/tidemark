@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE in the project root.
 
 # CodeQL code scanning: the Rust, TypeScript, Python and workflow code, on each push and pull request
-# to main and weekly. GitHub's default setup can't scan Rust, so this replaces it; nothing is built
-# (build-mode none). Results are under Security › Code scanning.
+# to main and weekly. This replaces GitHub's default setup, which can scan Rust too, but only if it's
+# ticked on the settings page (the API refuses it). Nothing is built (build-mode none). Results are under Security › Code scanning.
 name: CodeQL
 on:
   push:
